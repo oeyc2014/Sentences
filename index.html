@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Word Sorter</title>
+<style>
+  body {
+    margin: 0;
+    font-family: system-ui, sans-serif;
+    background: #000;
+    color: #fff;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+  }
+
+  body.mobile { align-items: flex-start; }
+
+  .app {
+    max-width: 900px;
+    width: 100%;
+    text-align: center;
+    padding: 24px;
+  }
+
+  .sentence-box {
+    min-height: 90px;
+    border: 2px dashed #555;
+    border-radius: 18px;
+    padding: 16px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+
+  .word-bank {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .word {
+    background: #111;
+    border: 1px solid #333;
+    border-radius: 16px;
+    padding: 14px 18px;
+    font-size: 1.6rem;
+    cursor: pointer;
+    display: flex;
+    gap: 8px;
+  }
+
+  .controls { margin-top: 20px; }
+
+  button {
+    background: #fff;
+    color: #000;
+    border: none;
+    border-radius: 999px;
+    padding: 14px 28px;
+    font-size: 1.1rem;
+    cursor: pointer;
+  }
+
+  .result { font-size: 2rem; margin-left: 12px; }
+
+  .corner {
+    position: fixed;
+    font-size: 1.8rem;
+    cursor: pointer;
+    opacity: 0.85;
+  }
+
+  #phoneToggle { bottom: 16px; right: 16px; }
+  #teacherToggle { bottom: 16px; left: 16px; }
+
+  .teacher-panel {
+    display: none;
+    margin-top: 16px;
+    border-top: 1px solid #333;
+    padding-top: 16px;
+  }
+
+  .teacher-panel textarea {
+    width: 100%;
+    height: 120px;
+    border-radius: 12px;
+    border: none;
+    padding: 12px;
+    font-size: 1rem;
+  }
+
+  canvas { pointer-events: none; position: fixed; top:0; left:0; }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>Build the Sentence</h1>
+
+  <div id="sentenceBox" class="sentence-box"></div>
+  <div id="wordBank" class="word-bank"></div>
+
+  <div class="controls">
+    <button id="checkBtn">Check</button>
+    <span id="result" class="result"></span>
+  </div>
+
+  <div id="teacherPanel" class="teacher-panel">
+    <div id="lockArea">
+      <p id="mathQuestion"></p>
+      <input id="mathAnswer" type="number" placeholder="Answer" />
+      <button id="unlockBtn">Unlock</button>
+    </div>
+
+    <div id="editorArea" style="display:none">
+      <textarea id="teacherInput" placeholder="One sentence per line"></textarea>
+      <button id="applyBtn">Apply Sentences</button>
+    </div>
+  </div>
+</div>
+
+<div id="phoneToggle" class="corner">📱</div>
+<div id="teacherToggle" class="corner">👩‍🏫</div>
+<canvas id="confetti"></canvas>
+
+<script>
+// DATA
+let sentences = [
+  "The cat is cold",
+  "The ducks swim",
+  "Playing is fun",
+  "The dog runs",
+  "I see birds"
+];
+
+let targetWords = [];
+let a = 0, b = 0;
+
+const sentenceBox = document.getElementById('sentenceBox');
+const wordBank = document.getElementById('wordBank');
+const result = document.getElementById('result');
+
+// SPEECH
+function speak(text) {
+  const u = new SpeechSynthesisUtterance(text);
+  u.rate = 0.8;
+  speechSynthesis.speak(u);
+}
+
+function shuffle(arr) {
+  return arr.sort(() => Math.random() - 0.5);
+}
+
+// LOAD SENTENCE
+function loadSentence() {
+  sentenceBox.innerHTML = '';
+  wordBank.innerHTML = '';
+  result.textContent = '';
+
+  const sentence = sentences[Math.floor(Math.random() * sentences.length)];
+  targetWords = sentence.split(' ');
+
+  let shuffled = shuffle([...targetWords]);
+  if (shuffled.join(' ') === targetWords.join(' ')) shuffled.reverse();
+
+  speak(sentence);
+
+  shuffled.forEach(word => {
+    const el = document.createElement('div');
+    el.className = 'word';
+    el.innerHTML = `<span>${word}</span><span>🔊</span>`;
+
+    el.querySelector('span:last-child').onclick = e => {
+      e.stopPropagation();
+      speak(word);
+    };
+
+    el.onclick = () => sentenceBox.appendChild(el);
+    wordBank.appendChild(el);
+  });
+}
+
+// CHECK
+function checkSentence() {
+  const words = [...sentenceBox.querySelectorAll('.word span:first-child')].map(w => w.textContent);
+  if (words.length !== targetWords.length) {
+    result.textContent = '❌';
+    return;
+  }
+
+  if (words.join(' ') === targetWords.join(' ')) {
+    result.textContent = '✅';
+    speak(words.join(' '));
+    launchConfetti();
+    setTimeout(loadSentence, 2000);
+  } else {
+    result.textContent = '❌';
+  }
+}
+
+// TEACHER LOCK
+function newMath() {
+  a = Math.floor(Math.random() * 5) + 2;
+  b = Math.floor(Math.random() * 5) + 2;
+  document.getElementById('mathQuestion').textContent = `Teacher check: ${a} × ${b}`;
+}
+
+function unlockTeacher() {
+  if (Number(document.getElementById('mathAnswer').value) === a * b) {
+    document.getElementById('lockArea').style.display = 'none';
+    document.getElementById('editorArea').style.display = 'block';
+  }
+}
+
+function applyTeacherSentences() {
+  const text = document.getElementById('teacherInput').value.trim();
+  if (!text) return;
+  sentences = text.split('\n').map(s => s.trim()).filter(Boolean);
+  loadSentence();
+}
+
+// EVENTS
+document.getElementById('checkBtn').onclick = checkSentence;
+document.getElementById('unlockBtn').onclick = unlockTeacher;
+document.getElementById('applyBtn').onclick = applyTeacherSentences;
+
+document.getElementById('phoneToggle').onclick = () => document.body.classList.toggle('mobile');
+document.getElementById('teacherToggle').onclick = () => {
+  const p = document.getElementById('teacherPanel');
+  p.style.display = p.style.display === 'block' ? 'none' : 'block';
+  newMath();
+};
+
+// CONFETTI
+const canvas = document.getElementById('confetti');
+const ctx = canvas.getContext('2d');
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+function launchConfetti() {
+  const colors = ['#3b82f6','#ef4444','#facc15','#ec4899','#a855f7','#f97316'];
+  let pieces = Array.from({length:100}, () => ({
+    x: Math.random()*canvas.width,
+    y: Math.random()*-200,
+    r: Math.random()*5+4,
+    d: Math.random()*3+2,
+    a: 1,
+    c: colors[Math.floor(Math.random()*colors.length)]
+  }));
+
+  function draw() {
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    pieces.forEach(p => {
+      ctx.globalAlpha = p.a;
+      ctx.fillStyle = p.c;
+      ctx.beginPath();
+      ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fill();
+      p.y += p.d;
+      p.a -= 0.02;
+    });
+    ctx.globalAlpha = 1;
+    pieces = pieces.filter(p => p.a > 0);
+    if (pieces.length) requestAnimationFrame(draw);
+  }
+  draw();
+}
+
+loadSentence();
+</script>
+</body>
+</html>
